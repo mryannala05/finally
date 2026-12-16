@@ -1,5 +1,13 @@
 # Working-tree review
 
+## Review against `a9c1bfb`
+
+**Low — The summary describes duplicate entries that are absent from the diff.** The change adds a single summary and a heading for the historical review. The earlier duplication claim had no supporting evidence in the current working tree. With that claim removed, there are no outstanding findings in this diff.
+
+The scope was the unstaged edit to this document. Git reported no staged changes or untracked files. `git diff --check HEAD` passed with a line-ending notice. Application tests were skipped because the change was documentation only.
+
+## Prior review against `14550e1`
+
 Reviewed the working tree against `HEAD` (`14550e1`), including both plugin manifests, the hook, the Claude agent and command definitions, the three new market-data references, and both untracked review documents. There were no staged changes. The trade, chat and deployment findings describe gaps in the proposed implementation contract.
 
 ## Findings
