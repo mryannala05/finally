@@ -1,5 +1,32 @@
 # Working-tree review
 
+## Implementation review against `8bab947`
+
+1. **High — Massive mode sends a malformed snapshot request.** The locked SDK compares the argument with the string value to select the locale and interpolates it directly into the path. Passing the enum produces `/v2/snapshot/locale/global/markets/SnapshotMarketType.STOCKS/tickers`. Pass `SnapshotMarketType.STOCKS.value` and assert the generated US stocks path through the SDK in a regression test. [Massive poller](../backend/app/market/massive_client.py#L154)
+
+2. **High — The Docker quick start cannot install the frontend from this snapshot.** The frontend manifest arrived during the review. The Dockerfile runs `npm ci`, which requires a frontend lockfile, and the snapshot also lacks a Next.js app entry point. Include both before relying on the quick start or Docker integration tests. [Dockerfile](../Dockerfile#L4) · [Frontend manifest](../frontend/package.json) · [README](../README.md#quick-start)
+
+3. **High — Chat can execute orders the user never authorized.** The router executes every schema-valid trade in the model reply. The mock path also reads “do not buy 1 AAPL” as a buy, and its token boundary turns `BRK.B` into `BRK`. Bind execution to an order authorized for the current turn, and test unsolicited, negated and malformed commands. [Chat router](../backend/app/llm/router.py#L76) · [Mock parser](../backend/app/llm/client.py#L19)
+
+4. **Medium — A committed fill can surface as a failed request.** Subscription reconciliation and the immediate snapshot run after the fill commits. Chat then writes both history rows in separate transactions. A failure can leave holdings changed while the caller sees an error and retries. Make fill results recoverable by request ID and preserve the outcome when follow-up work fails. [Trading service](../backend/app/services.py#L84) · [Chat router](../backend/app/llm/router.py#L77)
+
+5. **Medium — Massive fills can use invalid or stale quotes.** The extractor accepts truthy negative and non-finite prices. Failed polls and missing symbols also leave the previous quote eligible indefinitely. Validate finite positive fill prices and limit executable quote age while accounting for the provider’s intentional delay. [Price extractor](../backend/app/market/massive_client.py#L127) · [Trade price lookup](../backend/app/services.py#L81)
+
+6. **Medium — Portfolio reads can mix cash and holdings from different transactions.** The synchronous GET runs in a worker thread and fetches cash and positions separately. A fill between the reads can double-count or omit the funds used. Load both under one SQLite read transaction. [Portfolio route](../backend/app/routes/portfolio.py#L16) · [Portfolio valuation](../backend/app/services.py#L34)
+
+7. **Medium — The first Massive request delays API readiness.** The lifespan awaits the initial upstream poll before health or portfolio requests can be served. A slow provider can exhaust the launcher’s readiness window. Start polling in the background and serve the portfolio while quotes are pending. [App lifespan](../backend/app/main.py#L62) · [Massive startup](../backend/app/market/massive_client.py#L41)
+
+8. **Medium — Trades with a value that rounds to zero still change holdings.** Buying 0.0001 shares at $10 adds shares without a cash debit. Repeated orders can accumulate shares with a positive sale value. Define a minimum executable amount or account for fills at higher precision. [Trade accounting](../backend/app/db/portfolio.py#L52)
+
+9. **Low — Playwright cleanup carries state between tests.** Tests share a database, and selling holdings leaves changed cash balances, existing snapshots and chat history. A history or chart assertion can pass with data written by an earlier test. Isolate state-sensitive tests or reset the fixture fully. [Playwright configuration](../test/playwright.config.ts#L6) · [Test helpers](../test/tests/helpers.ts#L20)
+
+10. **Low — Copying the example environment enables chat with an invalid API key.** The nonempty placeholder passes the configuration check and makes chat attempt a provider call. Leave the sample value empty and report missing configuration until a key is supplied. [Example environment](../.env.example#L4) · [Configuration check](../backend/app/llm/client.py#L46)
+
+### Verification
+
+- Reviewed the repository-wide diff and non-ignored untracked files. Frontend files were arriving during review, so the deployment finding describes the last observed snapshot.
+- The backend suite passed all 152 tests and Ruff passed. The installed Massive SDK source confirms the path construction. Docker builds, browser tests and live provider calls were unverified.
+
 ## Review against `a9c1bfb`
 
 **Low — The summary describes duplicate entries that are absent from the diff.** The change adds a single summary and a heading for the historical review. The earlier duplication claim had no supporting evidence in the current working tree. With that claim removed, there are no outstanding findings in this diff.

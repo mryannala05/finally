@@ -23,8 +23,13 @@ class MarketDataSource(ABC):
     """
 
     @abstractmethod
-    async def start(self, tickers: list[str]) -> None:
+    async def start(
+        self, tickers: list[str], start_prices: dict[str, float] | None = None
+    ) -> None:
         """Begin producing price updates for the given tickers.
+
+        start_prices optionally gives the price a ticker starts from. Sources
+        of real market data ignore it.
 
         Starts a background task that periodically writes to the PriceCache.
         Must be called exactly once. Calling start() twice is undefined behavior.

@@ -1,0 +1,19 @@
+services:
+  finally:
+    build: .
+    image: finally
+    container_name: finally
+    ports:
+      - "127.0.0.1:8000:8000"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DB_PATH: /app/db/finally.db
+    volumes:
+      - finally-data:/app/db
+    restart: unless-stopped
+
+volumes:
+  finally-data:
+    name: finally-data

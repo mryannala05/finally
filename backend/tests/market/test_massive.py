@@ -1,21 +1,22 @@
 """Tests for MassiveDataSource (mocked)."""
 
+import asyncio
+import threading
 from unittest.mock import MagicMock, patch
 
 import pytest
+from massive.rest.models import LastTrade, TickerSnapshot
 
 from app.market.cache import PriceCache
 from app.market.massive_client import MassiveDataSource
 
 
 def _make_snapshot(ticker: str, price: float, timestamp_ms: int) -> MagicMock:
-    """Create a mock Massive snapshot object."""
-    snap = MagicMock()
-    snap.ticker = ticker
-    snap.last_trade = MagicMock()
-    snap.last_trade.price = price
-    snap.last_trade.timestamp = timestamp_ms
-    return snap
+    """Create a Massive snapshot as the REST client would (timestamps in nanoseconds)."""
+    return TickerSnapshot(
+        ticker=ticker,
+        last_trade=LastTrade(price=price, sip_timestamp=timestamp_ms * 1_000_000),
+    )
 
 
 @pytest.mark.asyncio
@@ -56,9 +57,7 @@ class TestMassiveDataSource:
         source._client = MagicMock()  # Satisfy the _poll_once guard
 
         good_snap = _make_snapshot("AAPL", 190.50, 1707580800000)
-        bad_snap = MagicMock()
-        bad_snap.ticker = "BAD"
-        bad_snap.last_trade = None  # Will cause AttributeError
+        bad_snap = TickerSnapshot(ticker="BAD")  # No price anywhere
 
         with patch.object(source, "_fetch_snapshots", return_value=[good_snap, bad_snap]):
             await source._poll_once()
@@ -84,7 +83,7 @@ class TestMassiveDataSource:
         assert cache.get_price("AAPL") is None  # No update happened
 
     async def test_timestamp_conversion(self):
-        """Test that timestamps are converted from milliseconds to seconds."""
+        """Test that timestamps are converted from nanoseconds to seconds."""
         cache = PriceCache()
         source = MassiveDataSource(
             api_key="test-key",
@@ -184,18 +183,25 @@ class TestMassiveDataSource:
         await source.stop()
         assert source._task is None
 
-    async def test_start_immediate_poll(self):
-        """Test that start() does an immediate poll before starting the loop."""
+    async def test_start_polls_in_the_background(self):
+        """start() returns before the first poll completes; the poll then fills the cache."""
         cache = PriceCache()
         source = MassiveDataSource(api_key="test-key", price_cache=cache, poll_interval=60.0)
+        release = threading.Event()
 
-        mock_snapshots = [_make_snapshot("AAPL", 190.50, 1707580800000)]
+        def slow_fetch():
+            release.wait(5)
+            return [_make_snapshot("AAPL", 190.50, 1707580800000)]
 
         with patch("app.market.massive_client.RESTClient"):
-            with patch.object(source, "_fetch_snapshots", return_value=mock_snapshots):
-                await source.start(["AAPL"])
+            with patch.object(source, "_fetch_snapshots", side_effect=slow_fetch):
+                await asyncio.wait_for(source.start(["AAPL"]), timeout=1)
+                assert cache.get_price("AAPL") is None
 
-        # Cache should have data immediately from the first poll
+                release.set()
+                async with asyncio.timeout(2):
+                    while cache.get_price("AAPL") is None:
+                        await asyncio.sleep(0.01)
+
         assert cache.get_price("AAPL") == 190.50
-
         await source.stop()

@@ -1,0 +1,160 @@
+@import "tailwindcss";
+
+@theme {
+  --color-ink: #0d1117;
+  --color-panel: #121821;
+  --color-raised: #1a2230;
+  --color-line: #2a3441;
+  --color-text: #d7dee8;
+  --color-muted: #8490a1;
+  --color-accent: #ecad0a;
+  --color-blue: #209dd7;
+  --color-purple: #753991;
+  --color-up: #3fbf7f;
+  --color-down: #f0616d;
+  --font-sans: "IBM Plex Sans Condensed", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+}
+
+@layer base {
+  html,
+  body {
+    background: var(--color-ink);
+    color: var(--color-text);
+    font-family: var(--font-sans);
+    font-size: 14px;
+    color-scheme: dark;
+  }
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-blue);
+    outline-offset: -1px;
+  }
+}
+
+@layer components {
+  .num {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Price flash: applied instantly, fades over 500ms when the class is removed. */
+  .flash {
+    transition: background-color 500ms ease-out;
+    border-radius: 2px;
+  }
+  .flash-up {
+    background-color: color-mix(in srgb, var(--color-up) 38%, transparent);
+    transition: none;
+  }
+  .flash-down {
+    background-color: color-mix(in srgb, var(--color-down) 38%, transparent);
+    transition: none;
+  }
+
+  .field {
+    background: var(--color-ink);
+    border: 1px solid var(--color-line);
+    border-radius: 3px;
+    padding: 4px 8px;
+    min-width: 0;
+  }
+  .field::placeholder {
+    color: var(--color-muted);
+  }
+
+  .btn-submit {
+    background: var(--color-purple);
+    color: #fff;
+    font-weight: 600;
+    border-radius: 3px;
+    padding: 4px 14px;
+  }
+  .btn-submit:hover:not(:disabled) {
+    filter: brightness(1.2);
+  }
+  .btn-submit:disabled {
+    opacity: 0.45;
+  }
+
+  .scroll {
+    overflow: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-line) transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flash {
+    transition: none;
+  }
+}
+
+/* Workspace grid. 1px gaps over the line color draw the panel borders. */
+.workspace {
+  display: grid;
+  flex: 1;
+  min-height: 0;
+  gap: 1px;
+  background: var(--color-line);
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: 420px 320px auto 240px 240px 260px;
+  grid-template-areas: "watch" "chart" "trade" "heat" "pnl" "positions";
+}
+.workspace.with-chat {
+  grid-template-rows: 420px 320px auto 240px 240px 260px 460px;
+  grid-template-areas: "watch" "chart" "trade" "heat" "pnl" "positions" "chat";
+}
+.area-watch { grid-area: watch; }
+.area-chart { grid-area: chart; }
+.area-trade { grid-area: trade; }
+.area-heat { grid-area: heat; }
+.area-pnl { grid-area: pnl; }
+.area-positions { grid-area: positions; }
+.area-chat { grid-area: chat; }
+
+/* Tablet */
+@media (min-width: 768px) {
+  .workspace {
+    grid-template-columns: 320px minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: 340px auto 240px 260px;
+    grid-template-areas:
+      "watch chart chart"
+      "watch trade trade"
+      "watch heat pnl"
+      "positions positions positions";
+  }
+  .workspace.with-chat {
+    grid-template-rows: 340px auto 240px 260px 460px;
+    grid-template-areas:
+      "watch chart chart"
+      "watch trade trade"
+      "watch heat pnl"
+      "positions positions positions"
+      "chat chat chat";
+  }
+}
+
+/* Desktop: everything on one screen, chat docked on the right. */
+@media (min-width: 1280px) {
+  .workspace {
+    grid-template-columns: 330px minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: minmax(220px, 1.5fr) auto minmax(150px, 1fr) minmax(140px, 0.9fr);
+    grid-template-areas:
+      "watch chart chart"
+      "watch trade trade"
+      "watch heat pnl"
+      "watch positions positions";
+  }
+  .workspace.with-chat {
+    grid-template-columns: 320px minmax(0, 1fr) minmax(0, 1fr) 320px;
+    grid-template-rows: minmax(220px, 1.5fr) auto minmax(150px, 1fr) minmax(140px, 0.9fr);
+    grid-template-areas:
+      "watch chart chart chat"
+      "watch trade trade chat"
+      "watch heat pnl chat"
+      "watch positions positions chat";
+  }
+}

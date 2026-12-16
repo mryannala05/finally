@@ -1,0 +1,33 @@
+# docker compose -f docker-compose.test.yml up --build --abort-on-container-exit --exit-code-from playwright
+# The service is called "finally", not "app": browsers force HTTPS on the .app domain.
+services:
+  finally:
+    build:
+      context: ..
+    environment:
+      LLM_MOCK: "true"
+      MASSIVE_API_KEY: ""
+    tmpfs:
+      - /app/db # a fresh database on every run
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health')"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  playwright:
+    image: mcr.microsoft.com/playwright:v1.58.2-noble
+    depends_on:
+      finally:
+        condition: service_healthy
+    environment:
+      BASE_URL: http://finally:8000
+      CI: "true"
+    working_dir: /test
+    volumes:
+      - ./:/test
+      - node_modules:/test/node_modules
+    command: sh -c "npm install --no-audit --no-fund && npx playwright test"
+
+volumes:
+  node_modules:

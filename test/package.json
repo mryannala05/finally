@@ -1,0 +1,12 @@
+{
+  "name": "finally-e2e",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node run-local.mjs",
+    "test:docker": "docker compose -f docker-compose.test.yml up --build --abort-on-container-exit --exit-code-from playwright"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.58.2"
+  }
+}

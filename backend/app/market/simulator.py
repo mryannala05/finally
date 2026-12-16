@@ -52,6 +52,7 @@ class GBMSimulator:
         tickers: list[str],
         dt: float = DEFAULT_DT,
         event_probability: float = 0.001,
+        start_prices: dict[str, float] | None = None,
     ) -> None:
         self._dt = dt
         self._event_prob = event_probability
@@ -67,6 +68,9 @@ class GBMSimulator:
         # Initialize all starting tickers
         for ticker in tickers:
             self._add_ticker_internal(ticker)
+        for ticker, price in (start_prices or {}).items():
+            if ticker in self._prices and price > 0:
+                self._prices[ticker] = price
         self._rebuild_cholesky()
 
     # --- Public API ---
@@ -216,10 +220,13 @@ class SimulatorDataSource(MarketDataSource):
         self._sim: GBMSimulator | None = None
         self._task: asyncio.Task | None = None
 
-    async def start(self, tickers: list[str]) -> None:
+    async def start(
+        self, tickers: list[str], start_prices: dict[str, float] | None = None
+    ) -> None:
         self._sim = GBMSimulator(
             tickers=tickers,
             event_probability=self._event_prob,
+            start_prices=start_prices,
         )
         # Seed the cache with initial prices so SSE has data immediately
         for ticker in tickers:
